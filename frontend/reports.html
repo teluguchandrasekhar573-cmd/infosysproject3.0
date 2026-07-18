@@ -162,7 +162,7 @@ async function downloadReport(type, fmt) {
     else if(fmt==='excel') url = `/api/reports/excel`;
     else url = `/api/reports/csv?dataset=${type}`;
 
-    const res = await fetch('http://localhost:8000' + url, { headers: Auth.headers() });
+    const res = await fetch('http://localhost:8001' + url, { headers: Auth.headers() });
     if (!res.ok) throw new Error('Download failed');
     const blob = await res.blob();
     const link = document.createElement('a');
@@ -193,7 +193,7 @@ async function uploadData(type) {
   const formData = new FormData();
   formData.append('file', file);
   try {
-    const res = await fetch(`http://localhost:8000/api/upload/${type}`, {
+    const res = await fetch(`http://localhost:8001/api/upload/${type}`, {
       method:'POST', headers:{ 'Authorization':'Bearer ' + Auth.getToken() }, body:formData
     });
     const data = await res.json();

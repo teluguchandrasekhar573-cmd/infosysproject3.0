@@ -2,7 +2,7 @@
    SalesGenieAI - Shared Application JavaScript
    ============================================================ */
 
-const API = 'http://localhost:8000/api';
+const API = 'http://localhost:8001/api';
 
 /* ── Auth helpers ────────────────────────────────────────── */
 const Auth = {
@@ -30,7 +30,7 @@ async function apiFetch(path, options = {}) {
   }
   try {
     const res = await fetch(url, cfg);
-    if (res.status === 401) { Auth.clear(); window.location.href = '/login.html'; return null; }
+    if (res.status === 401) { Auth.clear(); window.location.href = '/app/login.html'; return null; }
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(err.detail || `HTTP ${res.status}`);
@@ -135,10 +135,10 @@ function initNav() {
 
 /* ── Redirect guards ─────────────────────────────────────── */
 function requireAuth() {
-  if (!Auth.isLoggedIn()) window.location.href = 'login.html';
+  if (!Auth.isLoggedIn()) window.location.href = '/app/login.html';
 }
 function redirectIfLoggedIn() {
-  if (Auth.isLoggedIn()) window.location.href = 'dashboard.html';
+  if (Auth.isLoggedIn()) window.location.href = '/app/dashboard.html';
 }
 
 /* ── Chart.js default config ─────────────────────────────── */

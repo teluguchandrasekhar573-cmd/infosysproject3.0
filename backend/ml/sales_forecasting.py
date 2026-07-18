@@ -14,7 +14,12 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
-from statsmodels.tsa.arima.model import ARIMA
+
+try:
+    from statsmodels.tsa.arima.model import ARIMA
+    _STATSMODELS_AVAILABLE = True
+except (ImportError, OSError):
+    _STATSMODELS_AVAILABLE = False
 from sklearn.preprocessing import MinMaxScaler
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 from xgboost import XGBRegressor
@@ -125,6 +130,8 @@ def forecast_arima(ts_df: pd.DataFrame, periods: int = 30) -> Dict[str, Any]:
     ARIMA-based forecasting for when Prophet is unavailable
     or as an ensemble component.
     """
+    if not _STATSMODELS_AVAILABLE:
+        return {"error": "ARIMA not available due to statsmodels import failure."}
     if len(ts_df) < 14:
         return {"error": "Need at least 14 data points for ARIMA."}
 
@@ -285,20 +292,26 @@ def generate_full_forecast(records: List[Dict[str, Any]]) -> Dict[str, Any]:
     # 30-day (next month)
     if PROPHET_AVAILABLE and os.path.exists(PROPHET_MODEL_PATH):
         forecasts["next_30_days"] = forecast_prophet(30)
-    else:
+    elif _STATSMODELS_AVAILABLE:
         forecasts["next_30_days"] = forecast_arima(ts_df, 30)
+    else:
+        forecasts["next_30_days"] = forecast_xgb(30)
 
     # 90-day (next quarter)
     if PROPHET_AVAILABLE and os.path.exists(PROPHET_MODEL_PATH):
         forecasts["next_90_days"] = forecast_prophet(90)
-    else:
+    elif _STATSMODELS_AVAILABLE:
         forecasts["next_90_days"] = forecast_arima(ts_df, 90)
+    else:
+        forecasts["next_90_days"] = forecast_xgb(90)
 
     # 365-day (next year)
     if PROPHET_AVAILABLE and os.path.exists(PROPHET_MODEL_PATH):
         forecasts["next_365_days"] = forecast_prophet(365)
-    else:
+    elif _STATSMODELS_AVAILABLE:
         forecasts["next_365_days"] = forecast_arima(ts_df, 180)
+    else:
+        forecasts["next_365_days"] = forecast_xgb(180)
 
     results["forecasts"] = forecasts
     results["business_summary"] = _build_business_summary(forecasts)

@@ -11,7 +11,6 @@ from typing import Optional, Dict, Any
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 from pydantic import BaseModel, EmailStr
 
 from backend.config import settings
@@ -20,7 +19,6 @@ from backend.firebase_config import get_auth, get_collection, Collections
 logger = logging.getLogger(__name__)
 
 # ── Password hashing ──────────────────────────────────────────────────────────
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 security = HTTPBearer()
 
 ROLES = ["admin", "sales_manager", "sales_employee", "marketing_team"]
@@ -55,12 +53,19 @@ class TokenData(BaseModel):
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
+import hashlib
+
 def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+    """Hash password using SHA-256."""
+    return hashlib.sha256(password.encode("utf-8")).hexdigest()
 
 
 def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+    """Verify password against SHA-256 hash."""
+    try:
+        return hashlib.sha256(plain.encode("utf-8")).hexdigest() == hashed
+    except Exception:
+        return False
 
 
 def create_access_token(data: Dict[str, Any], expires_delta: Optional[timedelta] = None) -> str:
@@ -131,19 +136,27 @@ async def register_user(user_data: UserCreate) -> Dict[str, Any]:
 
     firebase_auth = get_auth()
 
-    # Create in Firebase Authentication
+    # Try Firebase Authentication first, fall back to Firestore-only if not configured
     try:
         fb_user = firebase_auth.create_user(
             email=user_data.email,
             password=user_data.password,
             display_name=user_data.full_name,
         )
+        uid = fb_user.uid
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
+        # Firebase Auth not configured - use email as UID and store in Firestore only
+        logger.warning("Firebase Auth not available: %s. Using Firestore-only auth.", exc)
+        uid = user_data.email.replace("@", "_at_").replace(".", "_")
+        
+        # Check if user already exists
+        existing = get_collection(Collections.USERS).document(uid).get()
+        if existing.exists:
+            raise HTTPException(status_code=400, detail="User already exists")
 
     # Store profile in Firestore
     profile = {
-        "uid": fb_user.uid,
+        "uid": uid,
         "email": user_data.email,
         "full_name": user_data.full_name,
         "role": user_data.role,
@@ -152,10 +165,10 @@ async def register_user(user_data: UserCreate) -> Dict[str, Any]:
         "created_at": datetime.now(timezone.utc).isoformat(),
         "is_active": True,
     }
-    get_collection(Collections.USERS).document(fb_user.uid).set(profile)
+    get_collection(Collections.USERS).document(uid).set(profile)
     logger.info("New user registered: %s (%s)", user_data.email, user_data.role)
 
-    token = create_access_token({"uid": fb_user.uid, "email": user_data.email, "role": user_data.role})
+    token = create_access_token({"uid": uid, "email": user_data.email, "role": user_data.role})
     return {"access_token": token, "token_type": "bearer", "user": profile}
 
 

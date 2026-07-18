@@ -1,0 +1,30 @@
+# Environment variables
+.env
+.env.*
+
+# Firebase service account (contains private keys)
+firebase-service-account.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+venv/
+env/
+.venv/
+*.egg-info/
+dist/
+build/
+
+# ML Models
+backend/ml/models/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+Thumbs.db

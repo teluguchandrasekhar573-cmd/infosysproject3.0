@@ -13,7 +13,6 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
-import shap
 from sklearn.linear_model import LogisticRegression
 from sklearn.ensemble import RandomForestClassifier, VotingClassifier
 from sklearn.metrics import (
@@ -25,7 +24,13 @@ from sklearn.metrics import (
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 from xgboost import XGBClassifier
-from lightgbm import LGBMClassifier
+
+try:
+    from lightgbm import LGBMClassifier
+    _LGBM_AVAILABLE = True
+except ImportError:
+    _LGBM_AVAILABLE = False
+    LGBMClassifier = None
 
 from backend.ml.preprocessing import (
     prepare_lead_scoring_data,
@@ -68,14 +73,14 @@ def build_model() -> VotingClassifier:
         n_estimators=200, max_depth=6, learning_rate=0.05,
         use_label_encoder=False, eval_metric="logloss", random_state=42,
     )
-    lgbm = LGBMClassifier(
-        n_estimators=200, max_depth=6, learning_rate=0.05,
-        random_state=42, verbose=-1,
-    )
-    return VotingClassifier(
-        estimators=[("lr", lr), ("rf", rf), ("xgb", xgb), ("lgbm", lgbm)],
-        voting="soft",
-    )
+    estimators = [("lr", lr), ("rf", rf), ("xgb", xgb)]
+    if _LGBM_AVAILABLE:
+        lgbm = LGBMClassifier(
+            n_estimators=200, max_depth=6, learning_rate=0.05,
+            random_state=42, verbose=-1,
+        )
+        estimators.append(("lgbm", lgbm))
+    return VotingClassifier(estimators=estimators, voting="soft")
 
 
 def train(records: List[Dict[str, Any]]) -> Dict[str, Any]:
@@ -173,6 +178,7 @@ def predict(lead_data: Dict[str, Any]) -> Dict[str, Any]:
     # SHAP explanation (using first sub-estimator if available)
     explanation = []
     try:
+        import shap
         # Use XGBoost sub-estimator for SHAP
         xgb_estimator = dict(model.named_estimators_).get("xgb")
         if xgb_estimator:

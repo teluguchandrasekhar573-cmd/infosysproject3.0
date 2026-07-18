@@ -7,6 +7,7 @@ Run: uvicorn backend.main:app --reload --port 8000
 import logging
 import os
 from contextlib import asynccontextmanager
+from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Query, Body
@@ -582,9 +583,6 @@ async def update_product(product_id: str, data: Dict[str, Any] = Body(...), curr
 async def delete_product(product_id: str, current_user=Depends(require_role("admin"))):
     return {"deleted": products_db.delete(product_id)}
 
-
-# ── Datetime import for report filenames ──────────────────────────────────────
-from datetime import datetime
 
 if __name__ == "__main__":
     import uvicorn

@@ -13,7 +13,6 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 import pandas as pd
-import shap
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.metrics import (
     classification_report,
@@ -182,6 +181,7 @@ def predict(customer_data: Dict[str, Any]) -> Dict[str, Any]:
     reasons = []
     shap_details = []
     try:
+        import shap
         explainer = shap.TreeExplainer(xgb)
         shap_values = explainer.shap_values(X_scaled)
         feature_impacts = sorted(

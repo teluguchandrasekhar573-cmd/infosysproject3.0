@@ -258,8 +258,9 @@ def segment_customers(customers: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
     # Merge RFM scores
     if "id" in rfm.columns and "id" in df_original.columns:
+        score_cols = ["rfm_score"] + [c for c in rfm.columns if c.endswith("_score") and c != "rfm_score"]
         df_original = df_original.merge(
-            rfm[["id", "rfm_score"] + [c for c in rfm.columns if c.endswith("_score")]],
+            rfm[["id"] + score_cols],
             on="id",
             how="left",
         )
